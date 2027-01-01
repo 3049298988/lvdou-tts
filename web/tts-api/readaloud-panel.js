@@ -192,11 +192,15 @@
     for (const it of spans) { it.span.classList.remove('on'); if (charIndex >= it.start && charIndex < it.end) active = it.span; }
     if (!active) return;
     active.classList.add('on');
-    // 只有用户显式开启“跟随朗读”才滚动；且仅在句子确实不在可视区时才滚，避免每句都强拽页面
-    if (followScroll) {
-      const bodyRect = bodyEl.getBoundingClientRect();
-      const r = active.getBoundingClientRect();
-      if (r.top < bodyRect.top || r.bottom > bodyRect.bottom) active.scrollIntoView({ block: 'nearest' });
+    // 跟随朗读：只滚动 #raBody 这个容器自身（改 scrollTop），绝不 scrollIntoView 劫持整页。
+    // 句子不在容器可视区时才滚动，滚到容器大约 1/3 处，便于看到上下文。
+    if (followScroll && bodyEl && bodyEl.scrollHeight > bodyEl.clientHeight) {
+      const top = active.offsetTop;                       // 相对 bodyEl 内
+      const visibleTop = bodyEl.scrollTop;
+      const visibleBottom = visibleTop + bodyEl.clientHeight;
+      if (top < visibleTop || top + active.offsetHeight > visibleBottom) {
+        bodyEl.scrollTop = Math.max(0, top - bodyEl.clientHeight / 3);
+      }
     }
   }
 
