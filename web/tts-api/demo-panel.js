@@ -7,24 +7,40 @@
   if (typeof document === 'undefined') return;
 
   const css = `
-  .ttsapi{margin:72px auto;max-width:860px;padding:26px 28px 22px;border-radius:16px;background:#f6f7f4;border:1px solid #e4e6e0;font:15px/1.6 system-ui,sans-serif;color:#222}
-  .ttsapi h2{margin:0 0 4px;font-size:22px;font-weight:700}
-  .ttsapi p.sub{margin:0 0 16px;color:#6a6661;font-size:14px}
-  .ttsapi .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
-  .ttsapi input[type=text],.ttsapi input[type=password]{flex:1 1 220px;min-width:0;padding:9px 12px;border:1px solid #cccec8;border-radius:10px;font:inherit}
-  .ttsapi select,.ttsapi button{padding:9px 12px;border:1px solid #cccec8;border-radius:10px;background:#fff;font:inherit;cursor:pointer}
-  .ttsapi button.go{background:#222;color:#fff;border-color:#222}
+  /* 复用宿主 CSS 变量贴合原站 UI（绿豆=绿/芝麻=金），带 fallback */
+  .ttsapi{margin:72px auto;max-width:860px;padding:26px 28px 22px;border-radius:16px;
+    background:var(--soft,#f6f7f4);border:1px solid var(--line,#e4e6e0);
+    font:15px/1.6 var(--sans,system-ui,sans-serif);color:var(--ink,#222)}
+  .ttsapi h2{margin:0 0 4px;font:700 24px/1.35 var(--title,var(--sans,system-ui));color:var(--ink,#222)}
+  .ttsapi p.sub{margin:0 0 16px;color:var(--muted,#6a6661);font-size:14px}
+  .ttsapi .row{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;margin-bottom:10px}
+  .ttsapi input[type=text],.ttsapi input[type=password]{flex:1 1 220px;min-width:0;padding:9px 12px;border:1px solid var(--line,#cccec8);border-radius:10px;background:#fff;color:var(--ink,#222);font:inherit}
+  .ttsapi input[type=text]:focus,.ttsapi input[type=password]:focus{outline:none;border-color:var(--ink,#222)}
+  .ttsapi select,.ttsapi button{padding:9px 12px;border:1px solid var(--line,#cccec8);border-radius:10px;background:#fff;color:var(--ink,#222);font:inherit;cursor:pointer;transition:background .15s}
+  .ttsapi button:hover:not(:disabled){background:var(--soft,#eef0ea)}
+  .ttsapi button.go{background:var(--ink,#222);color:#fff;border-color:var(--ink,#222)}
+  .ttsapi button.go:hover:not(:disabled){background:var(--stem,#45403a)}
   .ttsapi button:disabled{opacity:.45;cursor:default}
-  .ttsapi label{font-size:14px;color:#444;display:inline-flex;align-items:center;gap:6px}
-  .ttsapi code{background:#e9ebe4;padding:1px 5px;border-radius:5px;font-size:13px}
-  .ttsapi .status{font-size:13px;color:#6a6661;min-height:20px;margin-top:4px;white-space:pre-wrap}
+  .ttsapi label{font-size:14px;color:var(--muted,#444);display:inline-flex;align-items:center;gap:6px}
+  .ttsapi output{font:600 13px/1 var(--num,monospace);color:var(--muted,#555);min-width:2.6em;text-align:right}
+  /* range 自带样式 + --p 实时填充，保证可拖可见 */
+  .ttsapi input[type=range]{-webkit-appearance:none;appearance:none;display:inline-block;width:130px;height:24px;margin:0;background:none;cursor:pointer;vertical-align:middle;--p:33%;--c:var(--ink,#222);--trk:var(--line,#D3DAC7)}
+  .ttsapi input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--c) var(--p),var(--trk) var(--p))}
+  .ttsapi input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--c) var(--p),var(--trk) var(--p))}
+  .ttsapi input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border:0;border-radius:10px;background:var(--c);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .ttsapi input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:10px;background:var(--c)}
+  .ttsapi code{background:var(--soft,#e9ebe4);padding:1px 5px;border-radius:5px;font-size:13px}
+  .ttsapi .status{font-size:13px;color:var(--muted,#6a6661);min-height:20px;margin-top:4px;white-space:pre-wrap}
   .ttsapi .status.err{color:#c62828}
-  .ttsapi .status.ok{color:#2e7d32}
-  .ttsapi ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:#555}
-  .ttsapi .hint{font-size:12.5px;color:#8a867f;margin:2px 0 8px}
-  .ttsapi details{font-size:13px;color:#555;margin-top:8px}
-  .ttsapi details summary{cursor:pointer;color:#6a6661}
-  .ttsapi details pre{margin:6px 0 0;padding:10px;background:#eef0ea;border-radius:8px;overflow:auto;max-height:180px;font-size:12px}
+  .ttsapi .status.ok{color:var(--stem,#2e7d32)}
+  .ttsapi ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--muted,#555)}
+  .ttsapi .hint{font-size:12.5px;color:var(--muted,#8a867f);margin:2px 0 8px}
+  .ttsapi details{font-size:13px;color:var(--muted,#555);margin-top:8px}
+  .ttsapi details summary{cursor:pointer;color:var(--muted,#6a6661)}
+  .ttsapi details pre{margin:6px 0 0;padding:10px;background:var(--soft,#eef0ea);border-radius:8px;overflow:auto;max-height:180px;font-size:12px}
+  /* 合成/播放进度条 */
+  .ttsapi .progress{position:relative;height:6px;margin:10px 0 6px;border-radius:3px;background:var(--line,#e4e6e0);overflow:hidden}
+  .ttsapi .progress > i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--stem,#5F8F22);transition:width .1s linear}
   `;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
 
@@ -54,6 +70,7 @@
       <button id="ttsapiDl" disabled>下载 WAV</button>
     </div>
     <div class="hint" id="ttsapiHint"></div>
+    <div class="progress" aria-hidden="true"><i id="ttsapiBar"></i></div>
     <div class="status" id="ttsapiStatus">正在探测本地 API 服务…</div>
     <details><summary>端点与响应头详情</summary><ul id="ttsapiEp"></ul><pre id="ttsapiHeaders"></pre></details>`;
   const mount = () => (document.querySelector('footer') || document.body).before(sec);
@@ -72,7 +89,9 @@
   };
   function refreshHint() { $('ttsapiHint').textContent = HINTS[$('ttsapiProto').value] || ''; }
   $('ttsapiProto').addEventListener('change', refreshHint);
-  $('ttsapiRate').addEventListener('input', () => { $('ttsapiRateVal').textContent = (+$('ttsapiRate').value).toFixed(1) + '×'; });
+  function fillRange(el){ if(!el) return; const min=+el.min||0,max=+el.max||100,v=+el.value; el.style.setProperty('--p', (((v-min)/(max-min))*100).toFixed(1)+'%'); }
+  $('ttsapiRate').addEventListener('input', () => { $('ttsapiRateVal').textContent = (+$('ttsapiRate').value).toFixed(1) + '×'; fillRange($('ttsapiRate')); });
+  fillRange($('ttsapiRate'));
   $('ttsapiBase').addEventListener('change', () => probe());
 
   function makeClient() {
@@ -104,6 +123,19 @@
     }
   }
   function setStatus(msg, cls) { const s = $('ttsapiStatus'); s.textContent = msg; s.className = 'status' + (cls ? ' ' + cls : ''); }
+  // 进度条：ratio=数值(0..1) 定位；null=不确定态(来回动画)
+  let barTimer = null;
+  function setBar(ratio) {
+    const bar = $('ttsapiBar'); if (!bar) return;
+    if (barTimer) { clearInterval(barTimer); barTimer = null; }
+    if (ratio === null) {
+      let d = 0, dir = 1;
+      bar.style.width = '10%';
+      barTimer = setInterval(() => { d += dir * 6; if (d > 80) dir = -1; if (d < 8) dir = 1; bar.style.width = d + '%'; }, 90);
+    } else {
+      bar.style.width = Math.max(0, Math.min(1, ratio)) * 100 + '%';
+    }
+  }
   function showHeaders(obj) { $('ttsapiHeaders').textContent = obj ? JSON.stringify(obj, null, 2) : ''; }
 
   async function run(downloadOnly) {
@@ -118,12 +150,21 @@
     try {
       tts = makeClient();
       const t0 = performance.now();
+      setBar(null); // 合成中：进入不确定态
       const blob = await tts.synthesize(text, { protocol: proto, voice, speed, format: 'wav' });
       lastBlob = blob;
       const ms = Math.round(performance.now() - t0);
       showHeaders({ protocol: proto, voice, speed, bytes: blob.size, mime: blob.type, ms });
       dl.disabled = false;
-      if (!downloadOnly) { const url = URL.createObjectURL(blob); const a = new Audio(url); a.onended = () => URL.revokeObjectURL(url); await a.play().catch(() => {}); }
+      if (!downloadOnly) {
+        const url = URL.createObjectURL(blob);
+        const a = new Audio(url);
+        // 播放进度按音频时长推进
+        if (isFinite(a.duration) && a.duration > 0) { a.addEventListener('timeupdate', () => setBar(a.currentTime / a.duration)); }
+        a.onended = () => { setBar(1); URL.revokeObjectURL(url); };
+        a.onloadedmetadata = () => setBar(0);
+        await a.play().catch(() => {});
+      } else { setBar(1); }
       setStatus('完成（' + proto + '，' + blob.size + ' 字节，' + ms + ' ms）', 'ok');
     } catch (e) {
       setStatus('失败：' + (e.message || e), 'err');

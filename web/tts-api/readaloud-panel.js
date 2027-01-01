@@ -82,21 +82,41 @@
 
   // —— 面板 UI ——
   const css = `
-  .ra{margin:72px auto;max-width:860px;padding:28px;border-radius:16px;background:#f6f7f4;border:1px solid #e4e6e0;font:15px/1.7 system-ui,sans-serif;color:#222}
-  .ra h2{margin:0 0 4px;font-size:22px;font-weight:700}
-  .ra p.sub{margin:0 0 16px;color:#6a6661;font-size:14px}
-  .ra textarea{width:100%;min-height:120px;padding:14px;border:1px solid #cccec8;border-radius:12px;font:inherit;resize:vertical}
-  .ra .rows{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
-  .ra select,.ra input[type=range]{height:36px}
-  .ra select{padding:6px 10px;border:1px solid #cccec8;border-radius:10px;font:inherit;background:#fff}
-  .ra button{padding:9px 16px;border:1px solid #cccec8;border-radius:10px;background:#fff;font:inherit;cursor:pointer}
-  .ra button.go{background:#222;color:#fff;border-color:#222}
+  /* 面板样式复用宿主 CSS 变量（绿豆=绿 / 芝麻=金），贴合原站 UI；带 fallback 保证独立可用 */
+  .ra{margin:72px auto;max-width:860px;padding:28px;border-radius:16px;
+    background:var(--soft,#f6f7f4);border:1px solid var(--line,#e4e6e0);
+    font:15px/1.7 var(--sans,system-ui,sans-serif);color:var(--ink,#222)}
+  .ra h2{margin:0 0 4px;font:700 24px/1.35 var(--title,var(--sans,system-ui));color:var(--ink,#222)}
+  .ra p.sub{margin:0 0 16px;color:var(--muted,#6a6661);font-size:14px}
+  .ra textarea{width:100%;min-height:120px;padding:14px;border:1px solid var(--line,#cccec8);border-radius:12px;
+    background:#fff;color:var(--ink,#222);font:inherit;resize:vertical}
+  .ra textarea:focus{outline:none;border-color:var(--ink,#222)}
+  .ra .rows{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:12px 0}
+  .ra select{padding:8px 12px;border:1px solid var(--line,#cccec8);border-radius:10px;font:inherit;background:#fff;color:var(--ink,#222);cursor:pointer}
+  .ra label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted,#555);min-width:0}
+  .ra output{font:600 14px/1 var(--num,monospace);color:var(--muted,#555);min-width:2.6em;text-align:right}
+  .ra button{padding:9px 16px;border:1px solid var(--line,#cccec8);border-radius:10px;background:#fff;color:var(--ink,#222);font:inherit;cursor:pointer;transition:background .15s,border-color .15s}
+  .ra button:hover:not(:disabled){background:var(--soft,#eef0ea)}
+  .ra button.go{background:var(--ink,#222);color:#fff;border-color:var(--ink,#222)}
+  .ra button.go:hover:not(:disabled){background:var(--stem,#45403a);border-color:var(--stem,#45403a)}
   .ra button:disabled{opacity:.45;cursor:default}
-  .ra .body{margin:10px 0 0;padding:14px 16px;border-radius:12px;background:#fff;border:1px solid #e4e6e0;max-height:260px;overflow:auto;line-height:2}
+  /* 自带 range 样式：不依赖宿主在拖动时更新 --p，切独立并实时填充，确保滑动可见可用 */
+  .ra input[type=range]{-webkit-appearance:none;appearance:none;display:inline-block;width:140px;height:24px;margin:0;background:none;cursor:pointer;vertical-align:middle;--p:50%;--c:var(--ink,#222);--trk:var(--line,#D3DAC7)}
+  .ra input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--c) var(--p),var(--trk) var(--p))}
+  .ra input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--c) var(--p),var(--trk) var(--p))}
+  .ra input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border:0;border-radius:10px;background:var(--c);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .ra input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:10px;background:var(--c)}
+  .ra input[type=range]:disabled{opacity:.4;cursor:default}
+  /* 播放进度条 */
+  .ra .progress{position:relative;height:6px;margin:14px 0 2px;border-radius:3px;background:var(--line,#e4e6e0);overflow:hidden}
+  .ra .progress > i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--stem,#5F8F22);transition:width .12s linear}
+  .ra .ptime{display:flex;justify-content:space-between;font:500 12px/1.5 var(--num,monospace);color:var(--muted,#888)}
+  .ra .body{margin:12px 0 0;padding:14px 16px;border-radius:12px;background:#fff;border:1px solid var(--line,#e4e6e0);max-height:260px;overflow:auto;line-height:2;color:var(--ink,#222)}
   .ra .s{transition:background .15s;border-radius:4px}
-  .ra .s.on{background:#ffe9a8}
-  .ra code{background:#e9ebe4;padding:1px 5px;border-radius:5px;font-size:13px}
-  .ra .ra-status{min-height:18px;margin-top:8px;font-size:13px;color:#c62828}
+  .ra .s.on{background:var(--leaf,#ffe9a8);color:var(--ink,#201D1A)}
+  .ra code{background:var(--soft,#e9ebe4);padding:1px 5px;border-radius:5px;font-size:13px}
+  .ra .ra-status{min-height:18px;margin-top:8px;font-size:13px;color:var(--muted,#c62828)}
+  .ra .ra-status.err{color:#c62828}
   `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -115,6 +135,8 @@
       <button id="raStop" disabled>停止</button>
     </div>
     <div class="ra-status" id="raCaps" style="color:#6a6661"></div>
+    <div class="progress" aria-hidden="true"><i id="raBar"></i></div>
+    <div class="ptime"><span id="raCur">0:00</span><span id="raDur">–:––</span></div>
     <div class="body" id="raBody"></div>
     <div class="ra-status" id="raStatus" role="status"></div>
     <p class="sub" style="margin-top:14px">接入阅读器/插件：在网址后加 <code>?tts=local</code> 让一切 <code>window.speechSynthesis</code> 调用改走本地引擎。</p>`;
@@ -124,10 +146,12 @@
   const $ = (id) => sec.querySelector('#' + id);
   function showStatus(msg) { const el = $('raStatus'); if (el) el.textContent = msg || ''; }
   // 参数读数实时更新
+  // 让 range 轨道按当前值实时填充（--p），并不依赖宿主 JS，确保“滑块可见、可拖、有效”
+  function fillRange(el){ if(!el) return; const min=+el.min||0, max=+el.max||100, v=+el.value; const pct=((v-min)/(max-min)*100); el.style.setProperty('--p', pct.toFixed(1)+'%'); }
   (function bindReadouts(){
     const r=$('raRate'), rv=$('raRateVal'), p=$('raPitch'), pv=$('raPitchVal');
-    if(r&&rv){ const upd=()=>rv.textContent=(+r.value).toFixed(1)+'×'; r.addEventListener('input',upd); upd(); }
-    if(p&&pv){ const upd=()=>{ const v=+p.value; pv.textContent = Math.abs(v-1)<0.05?'原样':((v>1?'+':'')+((v-1)*12).toFixed(0)+'半音'); }; p.addEventListener('input',upd); upd(); }
+    if(r&&rv){ const upd=()=>{ rv.textContent=(+r.value).toFixed(1)+'×'; fillRange(r); }; r.addEventListener('input',upd); upd(); }
+    if(p&&pv){ const upd=()=>{ const v=+p.value; pv.textContent = Math.abs(v-1)<0.05?'原样':((v>1?'+':'')+((v-1)*12).toFixed(0)+'半音'); fillRange(p); }; p.addEventListener('input',upd); upd(); }
   })();
   const textEl = $('raText'), bodyEl = $('raBody'), voiceSel = $('raVoice'), rateEl = $('raRate');
   const playBtn = $('raPlay'), pauseBtn = $('raPause'), stopBtn = $('raStop');
@@ -164,18 +188,39 @@
   }
 
   let cur = null;
-  function reset() { cur = null; playBtn.disabled = false; pauseBtn.disabled = true; stopBtn.disabled = true; pauseBtn.textContent = '暂停'; spans.forEach((s) => s.span.classList.remove('on')); }
+  function reset() { cur = null; playBtn.disabled = false; pauseBtn.disabled = true; stopBtn.disabled = true; pauseBtn.textContent = '暂停'; spans.forEach((s) => s.span.classList.remove('on')); if (typeof clearProgress === 'function') clearProgress(); }
+
+  // —— 播放进度：用 boundary 的 charIndex/总长推进；时长按字符数估算随进度修正 ——
+  const barEl = $('raBar'), curEl = $('raCur'), durEl = $('raDur');
+  const fmt = (sec) => { sec = Math.max(0, Math.round(sec)); return Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0'); };
+  let totalChars = 0;
+  function setProgress(ratio) {
+    ratio = Math.max(0, Math.min(1, ratio));
+    if (barEl) barEl.style.width = (ratio*100).toFixed(2) + '%';
+    if (totalChars && curEl && durEl) {
+      // 按语速估算总时长：中文约 4.3 字/秒 × rate
+      const rate = parseFloat(rateEl && rateEl.value) || 1;
+      const totalSec = totalChars / (4.3 * rate);
+      const curSec = totalSec * ratio;
+      curEl.textContent = fmt(curSec); durEl.textContent = fmt(totalSec);
+    }
+  }
+  function clearProgress() { if(barEl) barEl.style.width='0'; if(curEl) curEl.textContent='0:00'; if(durEl) durEl.textContent='–:––'; }
 
   playBtn.addEventListener('click', () => {
     const text = textEl.value.trim(); if (!text) return;
     renderSentences(text);
+    totalChars = text.replace(/\s/g,'').length;
     const u = new SpeechSynthesisUtterance(text);
     const v = ss.getVoices().find((x) => (x._id || x.voiceURI) === voiceSel.value); if (v) u.voice = v;
     u.rate = parseFloat(rateEl.value) || 1;
     if (caps.pitch !== false) u.pitch = parseFloat($('raPitch').value) || 1;
-    u.onboundary = (e) => highlight(e.charIndex || 0);
-    u.onend = reset; u.onerror = reset;
+    u.onboundary = (e) => { highlight(e.charIndex || 0); setProgress((e.charIndex || 0) / (text.length || 1)); };
+    u.onstart = () => setProgress(0);
+    u.onend = () => { setProgress(1); setTimeout(reset, 250); };
+    u.onerror = reset;
     cur = u;
+    clearProgress();
     playBtn.disabled = true; pauseBtn.disabled = false; stopBtn.disabled = false;
     try { ss.cancel(); ss.speak(u); }
     catch (e) { console.error('[readaloud] 朗读失败', e); showStatus('朗读失败：' + (e.message || e)); reset(); }
