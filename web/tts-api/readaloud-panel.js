@@ -158,6 +158,7 @@
   })();
   const textEl = $('raText'), bodyEl = $('raBody'), voiceSel = $('raVoice'), rateEl = $('raRate');
   let followScroll = false;   // 是否“跟随朗读”自动滚动（默认关，避免劫持页面焦点/滚动）
+  let lastHighlighted = null;  // 上次高亮的 span，避免同一句重复滚动
   const playBtn = $('raPlay'), pauseBtn = $('raPause'), stopBtn = $('raStop');
   const followChk = $('raFollow');
   if (followChk) { followScroll = !!followChk.checked; followChk.addEventListener('change', () => { followScroll = followChk.checked; }); }
@@ -187,25 +188,27 @@
       const s = document.createElement('span'); s.className = 's'; s.textContent = m[0]; bodyEl.appendChild(s); spans.push({ span: s, start: m.index, end: m.index + m[0].length });
     }
   }
+  // 高亮 + 跟随：完全对齐原项目 try.js 的 follow() 算法——
+  // 用元素的 offsetTop/offsetLeft 相对容器计算，超出一屏(留 46px 余量)才滚，宽度超则横向居中。
+  // 因为只在“当前句变化”时触发，暂停时没有新 progress/boundary，自然就不跟随了。
   function highlight(charIndex) {
     let active = null;
     for (const it of spans) { it.span.classList.remove('on'); if (charIndex >= it.start && charIndex < it.end) active = it.span; }
     if (!active) return;
+    const changed = (active !== lastHighlighted);
     active.classList.add('on');
-    // 跟随朗读：只滚动 #raBody 这个容器自身（改 scrollTop），绝不 scrollIntoView 劫持整页。
-    // 句子不在容器可视区时才滚动，滚到容器大约 1/3 处，便于看到上下文。
-    if (followScroll && bodyEl && bodyEl.scrollHeight > bodyEl.clientHeight) {
-      const top = active.offsetTop;                       // 相对 bodyEl 内
-      const visibleTop = bodyEl.scrollTop;
-      const visibleBottom = visibleTop + bodyEl.clientHeight;
-      if (top < visibleTop || top + active.offsetHeight > visibleBottom) {
-        bodyEl.scrollTop = Math.max(0, top - bodyEl.clientHeight / 3);
-      }
-    }
+    lastHighlighted = active;
+    if (!followScroll || !changed || !bodyEl) return;
+    // 原逻辑：el = 滚动容器；y/x 为元素相对容器的位置
+    const el = bodyEl;
+    const y = active.offsetTop - el.offsetTop;
+    const x = active.offsetLeft - el.offsetLeft;
+    if (y < el.scrollTop || y > el.scrollTop + el.clientHeight - 46) el.scrollTop = y;
+    if (el.scrollWidth > el.clientWidth) el.scrollLeft = x - el.clientWidth / 2;
   }
 
   let cur = null;
-  function reset() { cur = null; playBtn.disabled = false; pauseBtn.disabled = true; stopBtn.disabled = true; pauseBtn.textContent = '暂停'; spans.forEach((s) => s.span.classList.remove('on')); if (typeof clearProgress === 'function') clearProgress(); }
+  function reset() { cur = null; lastHighlighted = null; playBtn.disabled = false; pauseBtn.disabled = true; stopBtn.disabled = true; pauseBtn.textContent = '暂停'; spans.forEach((s) => s.span.classList.remove('on')); if (typeof clearProgress === 'function') clearProgress(); }
 
   // —— 播放进度：用引擎真实的音频时长与播放位置（progress 事件）驱动，不再估算 ——
   const barEl = $('raBar'), curEl = $('raCur'), durEl = $('raDur');
