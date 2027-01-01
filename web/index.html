@@ -117,5 +117,11 @@
 </footer>
 
 <script type="module" src="./js/main.js"></script>
+
+<script src="./tts-api/speech-synth-shim.js"></script>
+<script src="./tts-api/tts-api.js"></script>
+<script>window.TTS_ENGINE = "./tts-api/speech-engine-lvdou.js"; window.TTS_API_BASE = location.origin;</script>
+<script type="module" src="./tts-api/readaloud-panel.js"></script>
+<script src="./tts-api/demo-panel.js"></script>
 </body>
 </html>
