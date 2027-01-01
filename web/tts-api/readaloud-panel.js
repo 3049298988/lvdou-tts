@@ -94,6 +94,8 @@
   .ra .rows{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:12px 0}
   .ra select{padding:8px 12px;border:1px solid var(--line,#cccec8);border-radius:10px;font:inherit;background:#fff;color:var(--ink,#222);cursor:pointer}
   .ra label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted,#555);min-width:0}
+  .ra label.follow{cursor:pointer;user-select:none}
+  .ra label.follow input{width:16px;height:16px;accent-color:var(--stem,#5F8F22)}
   .ra output{font:600 14px/1 var(--num,monospace);color:var(--muted,#555);min-width:2.6em;text-align:right}
   .ra button{padding:9px 16px;border:1px solid var(--line,#cccec8);border-radius:10px;background:#fff;color:var(--ink,#222);font:inherit;cursor:pointer;transition:background .15s,border-color .15s}
   .ra button:hover:not(:disabled){background:var(--soft,#eef0ea)}
@@ -133,6 +135,7 @@
       <button id="raPlay" class="go">开始朗读</button>
       <button id="raPause" disabled>暂停</button>
       <button id="raStop" disabled>停止</button>
+      <label class="follow"><input id="raFollow" type="checkbox">跟随朗读</label>
     </div>
     <div class="ra-status" id="raCaps" style="color:#6a6661"></div>
     <div class="progress" aria-hidden="true"><i id="raBar"></i></div>
@@ -154,7 +157,10 @@
     if(p&&pv){ const upd=()=>{ const v=+p.value; pv.textContent = Math.abs(v-1)<0.05?'原样':((v>1?'+':'')+((v-1)*12).toFixed(0)+'半音'); fillRange(p); }; p.addEventListener('input',upd); upd(); }
   })();
   const textEl = $('raText'), bodyEl = $('raBody'), voiceSel = $('raVoice'), rateEl = $('raRate');
+  let followScroll = false;   // 是否“跟随朗读”自动滚动（默认关，避免劫持页面焦点/滚动）
   const playBtn = $('raPlay'), pauseBtn = $('raPause'), stopBtn = $('raStop');
+  const followChk = $('raFollow');
+  if (followChk) { followScroll = !!followChk.checked; followChk.addEventListener('change', () => { followScroll = followChk.checked; }); }
 
   ss.getVoices().forEach((v, i) => { const o = document.createElement('option'); o.value = v._id || v.voiceURI; o.textContent = v.name; voiceSel.appendChild(o); });
 
@@ -184,7 +190,14 @@
   function highlight(charIndex) {
     let active = null;
     for (const it of spans) { it.span.classList.remove('on'); if (charIndex >= it.start && charIndex < it.end) active = it.span; }
-    if (active) { active.classList.add('on'); active.scrollIntoView({ block: 'nearest' }); }
+    if (!active) return;
+    active.classList.add('on');
+    // 只有用户显式开启“跟随朗读”才滚动；且仅在句子确实不在可视区时才滚，避免每句都强拽页面
+    if (followScroll) {
+      const bodyRect = bodyEl.getBoundingClientRect();
+      const r = active.getBoundingClientRect();
+      if (r.top < bodyRect.top || r.bottom > bodyRect.bottom) active.scrollIntoView({ block: 'nearest' });
+    }
   }
 
   let cur = null;
