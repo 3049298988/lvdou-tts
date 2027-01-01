@@ -156,10 +156,20 @@
   // 参数读数实时更新
   // 让 range 轨道按当前值实时填充（--p），并不依赖宿主 JS，确保“滑块可见、可拖、有效”
   function fillRange(el){ if(!el) return; const min=+el.min||0, max=+el.max||100, v=+el.value; const pct=((v-min)/(max-min)*100); el.style.setProperty('--p', pct.toFixed(1)+'%'); }
+  // —— 本地存储：保存语速/音高/声音/跟随等设置，刷新后恢复 ——
+  const SETTINGS_KEY = ['readaloud','settings','v1'].join('.');
+  function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; } }
+  function saveSettings(patch) {
+    try { const cur = loadSettings(); Object.assign(cur, patch); localStorage.setItem(SETTINGS_KEY, JSON.stringify(cur)); } catch (e) {}
+  }
+  const SAVED = loadSettings();
+  // 先恢复 rate/pitch（在 bindReadouts 读数前写入，读数/轨道才会正确）
+  if (SAVED.rate != null) { const r = $('raRate'); if (r) r.value = SAVED.rate; }
+  if (SAVED.pitch != null) { const pp = $('raPitch'); if (pp) pp.value = SAVED.pitch; }
   (function bindReadouts(){
     const r=$('raRate'), rv=$('raRateVal'), p=$('raPitch'), pv=$('raPitchVal');
-    if(r&&rv){ const upd=()=>{ rv.textContent=(+r.value).toFixed(1)+'×'; fillRange(r); }; r.addEventListener('input',upd); upd(); }
-    if(p&&pv){ const upd=()=>{ const v=+p.value; pv.textContent = Math.abs(v-1)<0.05?'原样':((v>1?'+':'')+((v-1)*12).toFixed(0)+'半音'); fillRange(p); }; p.addEventListener('input',upd); upd(); }
+    if(r&&rv){ const upd=()=>{ rv.textContent=(+r.value).toFixed(1)+'×'; fillRange(r); }; r.addEventListener('input',()=>{ upd(); saveSettings({rate:+r.value}); }); upd(); }
+    if(p&&pv){ const upd=()=>{ const v=+p.value; pv.textContent = Math.abs(v-1)<0.05?'原样':((v>1?'+':'')+((v-1)*12).toFixed(0)+'半音'); fillRange(p); }; p.addEventListener('input',()=>{ upd(); saveSettings({pitch:+p.value}); }); upd(); }
   })();
   const textEl = $('raText'), bodyEl = $('raBody'), voiceSel = $('raVoice'), rateEl = $('raRate');
   let followScroll = false;   // 是否“跟随朗读”自动滚动（默认关，避免劫持页面焦点/滚动）
@@ -167,14 +177,19 @@
   const playBtn = $('raPlay'), pauseBtn = $('raPause'), stopBtn = $('raStop');
   const followChk = $('raFollow');
   if (followChk) {
+    if (SAVED.follow != null) followChk.checked = !!SAVED.follow;   // 恢复保存的跟随开关
     followScroll = !!followChk.checked;
     followChk.addEventListener('change', () => {
       followScroll = followChk.checked;
+      saveSettings({ follow: followScroll });
       if (followScroll) playBounce();   // 开启时触发容器弹力（仅在 body 上）
     });
   }
 
   ss.getVoices().forEach((v, i) => { const o = document.createElement('option'); o.value = v._id || v.voiceURI; o.textContent = v.name; voiceSel.appendChild(o); });
+  // 恢复保存的声音（需在选项填充后）+ 变更时保存
+  if (SAVED.voice && [...voiceSel.options].some((o) => o.value === SAVED.voice)) voiceSel.value = SAVED.voice;
+  voiceSel.addEventListener('change', () => saveSettings({ voice: voiceSel.value }));
 
   // 参数能力对齐：引擎通过 engine.caps 声明支持哪些参数；不支持的就禁用并说明。
   const caps = (engine && engine.caps) || {};
@@ -219,17 +234,27 @@
   // 再让整页平滑滚到把它带入屏幕。最终高亮句同时落在“容器可视”和“屏幕可视”范围内。
   function followTo(active) {
     if (!bodyEl) return;
-    // —— ① 容器内滚动到该行（相对 bodyEl）——
-    const lineTop = active.offsetTop;   // bodyEl 为 position:relative，故相对容器内容顶部
-    const targetInBody = Math.max(0, lineTop - bodyEl.clientHeight / 2 + active.offsetHeight / 2);
-    try { bodyEl.scrollTo({ top: targetInBody, behavior: 'smooth' }); }
-    catch (e) { bodyEl.scrollTop = targetInBody; }
-    // —— ② 确保屏幕可见（容器被滚走后，用整页把该句带入视口）——
+    // —— ① 容器内滚动：只做“最小必要滚动”，保证该行完整显示在容器可视区，绝不顶到底。
+    //    行底超出容器底 -> 把行底贴到容器底(留 8px)；行顶高于容器顶 -> 行顶贴顶；否则不滚。
+    const pad = 8;
+    const lineTop = active.offsetTop;                 // 相对容器内容顶部（bodyEl 为 position:relative）
+    const lineBottom = lineTop + active.offsetHeight;
+    const viewTop = bodyEl.scrollTop;
+    const viewBottom = viewTop + bodyEl.clientHeight;
+    let targetInBody = viewTop;
+    if (lineBottom > viewBottom - pad) targetInBody = lineBottom - bodyEl.clientHeight + pad;
+    if (lineTop < viewTop + pad) targetInBody = lineTop - pad;
+    targetInBody = Math.max(0, Math.min(bodyEl.scrollHeight - bodyEl.clientHeight, targetInBody));
+    if (Math.abs(targetInBody - viewTop) > 1) {
+      try { bodyEl.scrollTo({ top: targetInBody, behavior: 'smooth' }); }
+      catch (e) { bodyEl.scrollTop = targetInBody; }
+    }
+    // —— ② 屏幕可见：容器整体(或该行)不在屏幕舒适区时，才整页补滚，把该行带入视口。——
     const vh = window.innerHeight || document.documentElement.clientHeight;
     const margin = 80;
     const rect = active.getBoundingClientRect();
-    if (rect.top >= margin && rect.bottom <= vh - margin) return;   // 已在舒适可视区
-    const targetY = window.pageYOffset + rect.top - vh / 3;
+    if (rect.top >= margin && rect.bottom <= vh - margin) return;   // 已在屏幕舒适可视区
+    const targetY = window.pageYOffset + rect.top - margin;          // 只滚到刚好露出(留边距)，不居中不顶底
     const maxY = Math.max(0, (document.documentElement.scrollHeight || bodyEl.scrollHeight) - vh);
     const y = Math.max(0, Math.min(maxY, targetY));
     try { window.scrollTo({ top: y, behavior: 'smooth' }); }
