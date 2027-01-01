@@ -113,7 +113,12 @@
   .ra .progress{position:relative;height:6px;margin:14px 0 2px;border-radius:3px;background:var(--line,#e4e6e0);overflow:hidden}
   .ra .progress > i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--stem,#5F8F22);transition:width .12s linear}
   .ra .ptime{display:flex;justify-content:space-between;font:500 12px/1.5 var(--num,monospace);color:var(--muted,#888)}
-  .ra .body{margin:12px 0 0;padding:14px 16px;border-radius:12px;background:#fff;border:1px solid var(--line,#e4e6e0);line-height:2;color:var(--ink,#222)}
+  .ra .body{margin:12px 0 0;padding:14px 16px;border-radius:12px;background:#fff;border:1px solid var(--line,#e4e6e0);line-height:2;color:var(--ink,#222);max-height:min(58vh,520px);overflow-y:auto;scroll-behavior:smooth;position:relative}
+  .ra .body .s{scroll-margin-top:8px}
+  /* 开启跟随时 body 的三次弹力效果（仅作用于 #raBody 容器本身） */
+  @keyframes raBounce{0%{transform:translateY(0)}18%{transform:translateY(-10px)}36%{transform:translateY(4px)}54%{transform:translateY(-6px)}72%{transform:translateY(2px)}88%{transform:translateY(-2px)}100%{transform:translateY(0)}}
+  .ra .body.bounce{animation:raBounce .9s cubic-bezier(.36,.07,.19,.97) 1}
+  @media (prefers-reduced-motion: reduce){.ra .body.bounce{animation:none}}
   .ra .s{transition:background .15s;border-radius:4px}
   .ra .s.on{background:var(--leaf,#ffe9a8);color:var(--ink,#201D1A)}
   .ra code{background:var(--soft,#e9ebe4);padding:1px 5px;border-radius:5px;font-size:13px}
@@ -161,7 +166,13 @@
   let lastHighlighted = null;  // 上次高亮的 span，避免同一句重复滚动
   const playBtn = $('raPlay'), pauseBtn = $('raPause'), stopBtn = $('raStop');
   const followChk = $('raFollow');
-  if (followChk) { followScroll = !!followChk.checked; followChk.addEventListener('change', () => { followScroll = followChk.checked; }); }
+  if (followChk) {
+    followScroll = !!followChk.checked;
+    followChk.addEventListener('change', () => {
+      followScroll = followChk.checked;
+      if (followScroll) playBounce();   // 开启时触发容器弹力（仅在 body 上）
+    });
+  }
 
   ss.getVoices().forEach((v, i) => { const o = document.createElement('option'); o.value = v._id || v.voiceURI; o.textContent = v.name; voiceSel.appendChild(o); });
 
@@ -201,21 +212,36 @@
     // 跟随朗读 = 整页跟随：把当前高亮句滚到浏览器视口中部（若已在舒适区则不滚）。
     // 只在句子变化时执行；暂停时无新 progress，跟随自然停止。
     if (!followScroll || !changed) return;
-    followPageScroll(active);
+    followTo(active);
   }
   // 整页滚动跟随：让 active 在视口中部附近。用 window.scrollTo 平滑滚动。
-  function followPageScroll(active) {
-    const r = active.getBoundingClientRect();
+  // 切到下一句时：① 容器 #raBody 平滑滚到该行（约居中）；② 若该行/容器不在屏幕可视区，
+  // 再让整页平滑滚到把它带入屏幕。最终高亮句同时落在“容器可视”和“屏幕可视”范围内。
+  function followTo(active) {
+    if (!bodyEl) return;
+    // —— ① 容器内滚动到该行（相对 bodyEl）——
+    const lineTop = active.offsetTop;   // bodyEl 为 position:relative，故相对容器内容顶部
+    const targetInBody = Math.max(0, lineTop - bodyEl.clientHeight / 2 + active.offsetHeight / 2);
+    try { bodyEl.scrollTo({ top: targetInBody, behavior: 'smooth' }); }
+    catch (e) { bodyEl.scrollTop = targetInBody; }
+    // —— ② 确保屏幕可见（容器被滚走后，用整页把该句带入视口）——
     const vh = window.innerHeight || document.documentElement.clientHeight;
-    const marginTop = 80, marginBottom = 80;   // 舒适区边距（避开顶栏/底部）
-    // 已在舒适可视区就保持不动，避免每句都强拽
-    if (r.top >= marginTop && r.bottom <= vh - marginBottom) return;
-    // 目标：把句子顶部放到视口约 1/3 处
-    const targetY = window.pageYOffset + r.top - vh / 3;
-    const maxY = Math.max(0, document.documentElement.scrollHeight - vh);
+    const margin = 80;
+    const rect = active.getBoundingClientRect();
+    if (rect.top >= margin && rect.bottom <= vh - margin) return;   // 已在舒适可视区
+    const targetY = window.pageYOffset + rect.top - vh / 3;
+    const maxY = Math.max(0, (document.documentElement.scrollHeight || bodyEl.scrollHeight) - vh);
     const y = Math.max(0, Math.min(maxY, targetY));
     try { window.scrollTo({ top: y, behavior: 'smooth' }); }
     catch (e) { window.scrollTo(0, y); }
+  }
+  // 开启跟随时，#raBody 做三次弹力（仅容器自身，加类触发 CSS 动画后移除以便可重复）
+  function playBounce() {
+    if (!bodyEl) return;
+    bodyEl.classList.remove('bounce');
+    void bodyEl.offsetWidth;         // 强制回流以重启动画
+    bodyEl.classList.add('bounce');
+    setTimeout(() => bodyEl.classList.remove('bounce'), 1000);
   }
 
   let cur = null;
