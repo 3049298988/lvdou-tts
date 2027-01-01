@@ -113,7 +113,7 @@
   .ra .progress{position:relative;height:6px;margin:14px 0 2px;border-radius:3px;background:var(--line,#e4e6e0);overflow:hidden}
   .ra .progress > i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--stem,#5F8F22);transition:width .12s linear}
   .ra .ptime{display:flex;justify-content:space-between;font:500 12px/1.5 var(--num,monospace);color:var(--muted,#888)}
-  .ra .body{margin:12px 0 0;padding:14px 16px;border-radius:12px;background:#fff;border:1px solid var(--line,#e4e6e0);max-height:260px;overflow:auto;line-height:2;color:var(--ink,#222)}
+  .ra .body{margin:12px 0 0;padding:14px 16px;border-radius:12px;background:#fff;border:1px solid var(--line,#e4e6e0);line-height:2;color:var(--ink,#222)}
   .ra .s{transition:background .15s;border-radius:4px}
   .ra .s.on{background:var(--leaf,#ffe9a8);color:var(--ink,#201D1A)}
   .ra code{background:var(--soft,#e9ebe4);padding:1px 5px;border-radius:5px;font-size:13px}
@@ -198,13 +198,24 @@
     const changed = (active !== lastHighlighted);
     active.classList.add('on');
     lastHighlighted = active;
-    if (!followScroll || !changed || !bodyEl) return;
-    // 原逻辑：el = 滚动容器；y/x 为元素相对容器的位置
-    const el = bodyEl;
-    const y = active.offsetTop - el.offsetTop;
-    const x = active.offsetLeft - el.offsetLeft;
-    if (y < el.scrollTop || y > el.scrollTop + el.clientHeight - 46) el.scrollTop = y;
-    if (el.scrollWidth > el.clientWidth) el.scrollLeft = x - el.clientWidth / 2;
+    // 跟随朗读 = 整页跟随：把当前高亮句滚到浏览器视口中部（若已在舒适区则不滚）。
+    // 只在句子变化时执行；暂停时无新 progress，跟随自然停止。
+    if (!followScroll || !changed) return;
+    followPageScroll(active);
+  }
+  // 整页滚动跟随：让 active 在视口中部附近。用 window.scrollTo 平滑滚动。
+  function followPageScroll(active) {
+    const r = active.getBoundingClientRect();
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+    const marginTop = 80, marginBottom = 80;   // 舒适区边距（避开顶栏/底部）
+    // 已在舒适可视区就保持不动，避免每句都强拽
+    if (r.top >= marginTop && r.bottom <= vh - marginBottom) return;
+    // 目标：把句子顶部放到视口约 1/3 处
+    const targetY = window.pageYOffset + r.top - vh / 3;
+    const maxY = Math.max(0, document.documentElement.scrollHeight - vh);
+    const y = Math.max(0, Math.min(maxY, targetY));
+    try { window.scrollTo({ top: y, behavior: 'smooth' }); }
+    catch (e) { window.scrollTo(0, y); }
   }
 
   let cur = null;
