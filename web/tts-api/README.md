@@ -69,8 +69,16 @@ https://<你的站点>/?tts=local
 多协议兼容的 HTTP 服务：
 
 ```bash
-node web/tts-api/tts-server.mjs --port 8137    # 绿豆（芝麻默认 8080）
+# 默认：绿豆 8137 / 芝麻 8080，仅本机
+node web/tts-api/tts-server.mjs
+
+# 自定义端口 / 监听地址 / 子路径（参数优先，也支持环境变量 PORT/HOST/PATH_PREFIX）
+node web/tts-api/tts-server.mjs --port 9000 --host 0.0.0.0 --path /tts
+PORT=9000 HOST=0.0.0.0 PATH_PREFIX=/tts node web/tts-api/tts-server.mjs
 ```
+- `--host 0.0.0.0` 对局域网开放，启动横幅会列出可访问的 IP URL。
+- `--path /tts` 把 API 与网页整体挂到子路径（如 `http://ip:9000/tts/`、`http://ip:9000/tts/v1/audio/speech`）。
+- 端口被占用会提示并用 `--port` 更换。
 
 同一套路由**兼容**以下常见 TTS 服务，客户端只需把 baseURL 指向本服务：
 
