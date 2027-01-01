@@ -78,6 +78,7 @@
     }
     let cancelled = false, curSource = null, pausedAt = 0, startedAt = 0, speaking = false;
     let progressDone = 0, progressTotal = 0, progressTimer = null;   // 真实播放进度累计（秒）
+    let progressCurDur = 0, progressCurStart = 0, progressCurOffset = 0, progressCurLen = 0;  // 当前句进度参数（供暂停/恢复）
     const proxy = { cancelled: false };
 
     const fire = (type, extra) => utter.dispatchEvent(Object.assign({ type, utterance: utter, charIndex: 0, charLength: 0, name: '' }, extra || {}));
@@ -99,6 +100,8 @@
       src.connect(gain).connect(ctx.destination);
       curSource = src;
       startedAt = ctx.currentTime;
+      // 记录当前句进度参数（供 resume() 重启定时器复用）
+      progressCurDur = dur; progressCurStart = startedAt; progressCurOffset = charOffset; progressCurLen = text.length;
       // 句首 boundary：charIndex = 本句在原文本中的绝对位置，charLength = 句长
       fire('boundary', { charIndex: charOffset, charLength: text.length, name: 'sentence' });
       // 真实进度：按音频播放位置（ctx.currentTime - startedAt）/ 本句真实时长，定时上报
@@ -152,12 +155,27 @@
       pause() {
         engine.__paused = true;
         fire('pause');
+        // 暂停时停掉进度定时器：避免停着也反复 fire('progress')，导致高亮句子被反复锁定/滚动
+        if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
         try { if (ctx.state === 'running') ctx.suspend(); } catch (e) {}
       },
       resume() {
         engine.__paused = false;
         fire('resume');
         try { if (ctx.state === 'suspended') ctx.resume(); } catch (e) {}
+        // 恢复播放后重启进度定时器（当前句仍在播放）
+        if (!progressTimer && curSource) {
+          progressTimer = setInterval(() => {
+            if (proxy.cancelled || !curSource) return;
+            const inSent = Math.min(progressCurDur, Math.max(0, ctx.currentTime - progressCurStart));
+            const elapsed = progressDone + inSent;
+            const ratio = (progressCurOffset + (inSent / progressCurDur) * progressCurLen) / (utter.text.length || 1);
+            fire('progress', {
+              elapsed, duration: progressTotal, ratio: Math.min(1, ratio),
+              charIndex: Math.round(progressCurOffset + (inSent / progressCurDur) * progressCurLen), sentenceElapsed: inSent,
+            });
+          }, 100);
+        }
       },
     };
   }
