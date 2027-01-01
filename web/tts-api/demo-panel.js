@@ -51,7 +51,7 @@
     <h2>本地 TTS HTTP API · 测试面板</h2>
     <p class="sub">离线引擎同时提供多协议 HTTP API，改 baseURL 即可接入（OpenAI / Azure / Google / ElevenLabs / edge-tts 兼容）。</p>
     <div class="row">
-      <input id="ttsapiBase" type="text" placeholder="API 地址，如 127.0.0.2:1024 或 http://host:port/tts（留空=同源）">
+      <input id="ttsapiBase" type="text" placeholder="留空=当前站点；或填 127.0.0.1:9000">
       <button id="ttsapiBaseApply" title="应用地址">应用</button>
       <input id="ttsapiKey" type="password" placeholder="API Key（可选，仅透传）">
     </div>
