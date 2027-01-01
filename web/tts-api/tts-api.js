@@ -85,11 +85,20 @@
     return await res.blob();
   };
 
-  // 合成并播放，返回一个可 await 的 Promise（播放结束或出错时 resolve/reject）。
+  // 合成并播放，返回可 await 的 Promise；可选 over.onProgress(elapsed, duration, ratio) 提供真实播放进度。
   TTSC.prototype.speak = async function (text, over) {
     const blob = await this.synthesize(text, over);
     const url = URL.createObjectURL(blob);
     const audio = new Audio(url);
+    const onProgress = over && over.onProgress;
+    if (onProgress) {
+      audio.addEventListener('loadedmetadata', () => {
+        if (isFinite(audio.duration) && audio.duration > 0) onProgress(0, audio.duration, 0);
+      });
+      audio.addEventListener('timeupdate', () => {
+        if (isFinite(audio.duration) && audio.duration > 0) onProgress(audio.currentTime, audio.duration, audio.currentTime / audio.duration);
+      });
+    }
     try {
       await audio.play();
     } catch (e) {
@@ -97,7 +106,10 @@
       throw e;
     }
     return new Promise((resolve) => {
-      audio.onended = audio.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+      audio.onended = audio.onerror = () => {
+        if (onProgress) onProgress(audio.duration || 0, audio.duration || 0, 1);
+        URL.revokeObjectURL(url); resolve();
+      };
     });
   };
 

@@ -77,6 +77,7 @@
       if (mm[0].trim()) sentences.push({ text: mm[0], index: mm.index });
     }
     let cancelled = false, curSource = null, pausedAt = 0, startedAt = 0, speaking = false;
+    let progressDone = 0, progressTotal = 0, progressTimer = null;   // 真实播放进度累计（秒）
     const proxy = { cancelled: false };
 
     const fire = (type, extra) => utter.dispatchEvent(Object.assign({ type, utterance: utter, charIndex: 0, charLength: 0, name: '' }, extra || {}));
@@ -90,6 +91,7 @@
       });
       if (proxy.cancelled) return 'cancelled';
       if (!pcm || !pcm.length) return 'ended';
+      const dur = pcm.length / 24000;                 // 本句真实时长（秒）
       const buf = ctx.createBuffer(1, pcm.length, 24000);
       buf.copyToChannel(pcm, 0);
       const src = ctx.createBufferSource(); src.buffer = buf;
@@ -99,8 +101,23 @@
       startedAt = ctx.currentTime;
       // 句首 boundary：charIndex = 本句在原文本中的绝对位置，charLength = 句长
       fire('boundary', { charIndex: charOffset, charLength: text.length, name: 'sentence' });
+      // 真实进度：按音频播放位置（ctx.currentTime - startedAt）/ 本句真实时长，定时上报
+      progressTotal += dur;
+      if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
+      progressTimer = setInterval(() => {
+        if (proxy.cancelled || !curSource) return;
+        const inSent = Math.min(dur, Math.max(0, ctx.currentTime - startedAt));
+        const elapsed = progressDone + inSent;        // 已播真实秒数
+        const ratio = (charOffset + (inSent / dur) * text.length) / (utter.text.length || 1);
+        fire('progress', {
+          elapsed, duration: progressTotal, ratio: Math.min(1, ratio),
+          charIndex: Math.round(charOffset + (inSent / dur) * text.length), sentenceElapsed: inSent,
+        });
+      }, 100);
       src.start();
       const r = await waitEnd(src);
+      if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
+      progressDone += dur;
       curSource = null;
       return r;
     }
@@ -118,7 +135,9 @@
         if (r === 'cancelled') { break; }
       }
       speaking = false;
+      if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
       if (proxy.cancelled) { fire('error', { error: 'canceled' }); return; }
+      fire('progress', { elapsed: progressTotal, duration: progressTotal, ratio: 1, charIndex: utter.text.length });
       fire('end');
     }
     loop().catch((e) => fire('error', { error: 'synthesis-failed', message: String(e && e.message || e) }));
@@ -126,6 +145,7 @@
     return {
       cancel() {
         proxy.cancelled = true; speaking = false;
+        if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
         if (curSource) { try { curSource.stop(); } catch (e) {} curSource = null; }
         try { if (ctx.state === 'suspended') ctx.resume(); } catch (e) {}
       },

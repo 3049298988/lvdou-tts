@@ -190,34 +190,29 @@
   let cur = null;
   function reset() { cur = null; playBtn.disabled = false; pauseBtn.disabled = true; stopBtn.disabled = true; pauseBtn.textContent = '暂停'; spans.forEach((s) => s.span.classList.remove('on')); if (typeof clearProgress === 'function') clearProgress(); }
 
-  // —— 播放进度：用 boundary 的 charIndex/总长推进；时长按字符数估算随进度修正 ——
+  // —— 播放进度：用引擎真实的音频时长与播放位置（progress 事件）驱动，不再估算 ——
   const barEl = $('raBar'), curEl = $('raCur'), durEl = $('raDur');
-  const fmt = (sec) => { sec = Math.max(0, Math.round(sec)); return Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0'); };
-  let totalChars = 0;
-  function setProgress(ratio) {
-    ratio = Math.max(0, Math.min(1, ratio));
-    if (barEl) barEl.style.width = (ratio*100).toFixed(2) + '%';
-    if (totalChars && curEl && durEl) {
-      // 按语速估算总时长：中文约 4.3 字/秒 × rate
-      const rate = parseFloat(rateEl && rateEl.value) || 1;
-      const totalSec = totalChars / (4.3 * rate);
-      const curSec = totalSec * ratio;
-      curEl.textContent = fmt(curSec); durEl.textContent = fmt(totalSec);
-    }
+  const fmt = (sec) => { if (!isFinite(sec) || sec < 0) sec = 0; sec = Math.round(sec); return Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0'); };
+  function setProgressRatio(ratio) { ratio = Math.max(0, Math.min(1, ratio || 0)); if (barEl) barEl.style.width = (ratio*100).toFixed(2) + '%'; }
+  function setProgressTime(elapsed, duration) {
+    if (curEl) curEl.textContent = fmt(elapsed);
+    if (durEl) durEl.textContent = fmt(duration);
+    if (duration > 0) setProgressRatio(elapsed / duration);
   }
   function clearProgress() { if(barEl) barEl.style.width='0'; if(curEl) curEl.textContent='0:00'; if(durEl) durEl.textContent='–:––'; }
 
   playBtn.addEventListener('click', () => {
     const text = textEl.value.trim(); if (!text) return;
     renderSentences(text);
-    totalChars = text.replace(/\s/g,'').length;
     const u = new SpeechSynthesisUtterance(text);
     const v = ss.getVoices().find((x) => (x._id || x.voiceURI) === voiceSel.value); if (v) u.voice = v;
     u.rate = parseFloat(rateEl.value) || 1;
     if (caps.pitch !== false) u.pitch = parseFloat($('raPitch').value) || 1;
-    u.onboundary = (e) => { highlight(e.charIndex || 0); setProgress((e.charIndex || 0) / (text.length || 1)); };
-    u.onstart = () => setProgress(0);
-    u.onend = () => { setProgress(1); setTimeout(reset, 250); };
+    u.onboundary = (e) => highlight(e.charIndex || 0);
+    // 真实进度：elapsed/duration 为引擎实际的播放秒数
+    u.onprogress = (e) => { highlight(e.charIndex || 0); setProgressTime(e.elapsed || 0, e.duration || 0); };
+    u.onstart = () => clearProgress();
+    u.onend = () => { setProgressRatio(1); setTimeout(reset, 250); };
     u.onerror = reset;
     cur = u;
     clearProgress();
